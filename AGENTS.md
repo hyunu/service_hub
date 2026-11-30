@@ -18,6 +18,7 @@
 - `backend/` — FastAPI 백엔드
 - `frontend/` — React 대시보드
 - `cli/` — hub CLI
+- `mcp-server/` — MCP 서버 (로컬 stdio / 원격 HTTP, REST API 래퍼)
 - `scripts/` — 설치/제거/백업/MOTD
 - `schemas/`, `templates/` — 표준 서비스 정의
 - `docs/` — 설계·상태 문서 (요구사항 변경 시 REQUIREMENTS.md부터 갱신)
@@ -27,3 +28,11 @@
 - 백엔드: `cd backend && uv run pytest` — 특히 기존 서비스 보호 테스트(§19.6)가 실패하면 어떤 배포도 진행하지 않는다.
 - 프론트엔드: `npm run test --prefix frontend`, `npm run build --prefix frontend`
 - CLI: `cd cli && uv run pytest`
+- MCP: `cd mcp-server && uv run pytest`
+
+## 브랜치 관리
+
+- **`main`이 단일 관리·배포 브랜치다.** 새 기능/수정은 `main`에서 분기해 `main`으로 병합한다.
+- `phase2-3-deploy`는 `main`으로 통합된 **아카이브 브랜치**다. 새 작업의 기준으로 사용하지 않는다.
+- N100 서버 저장소는 `origin/main`을 추적한다. 배포도 `main` 기준으로 수행한다.
+- 히스토리 재작성(force push) 없이 병합 커밋으로 통합한다.
