@@ -164,7 +164,7 @@ sudo systemctl status hub-mcp
 sudo journalctl -u hub-mcp -n 50 --no-pager
 ```
 
-전체 사용법(도구 26개, 배포 워크플로, 클라이언트 설정)은 `docs/MCP.md`를 참고하세요.
+전체 사용법(도구 28개, 배포 워크플로, 클라이언트 설정)은 `docs/MCP.md`를 참고하세요.
 
 ## 8. 배포 방식 자문 (AI용)
 
@@ -173,5 +173,6 @@ sudo journalctl -u hub-mcp -n 50 --no-pager
 - 리소스 `hub://guides/deployment` — 동일 가이드(Markdown)
 - 프롬프트 `deploy_service` — 대화에 절차 주입
 
-핵심: 허브는 서버의 `/srv/services/<id>`를 빌드하며, MCP는 소스 업로드를 하지 않는다.
-소스는 먼저 SSH rsync / git pull로 동기화한다.
+핵심: 허브는 서버의 `/srv/services/<id>`를 빌드한다.
+소스는 local stdio MCP의 `hub_service_sync_source`, 원격 모드의 REST
+`POST /services/<id>/source`, 또는 SSH rsync / git pull로 먼저 동기화한다.

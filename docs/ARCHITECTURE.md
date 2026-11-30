@@ -27,7 +27,7 @@ n100-service-hub/  (배포: docker compose, 개발: 로컬 프로세스)
 ## 2. 핵심 설계 결정
 
 1. **자기 자신 보호**: hub 자신의 컨테이너는 compose label `hub.managed=true`로 식별하고 미관리 목록에서 제외하며, 어떤 경우에도 배포/삭제 대상에서 제외한다(하드 블록).
-2. **Docker 래퍼 하나만**: 모든 Docker 접근은 `docker_client.py`를 통과. 컨테이너 실행/삭제/재시작 함수는 runner 모듈에만 존재하고 Phase 1에서는 비활성화 플래그(`HUB_ENABLE_DEPLOY=false` 기본)로 잠긴다.
+2. **Docker 래퍼 하나만**: 모든 Docker 접근은 `docker_client.py`를 통과. 컨테이너 변경 경로는 배포 실행기(compose config/up/down + 헬스체크)로 제한되며, 기본값 `HUB_ENABLE_DEPLOY=false`로 잠긴다. 게이트/허용 목록은 API에서 강제한다.
 3. **폴링 + 캐시**: Docker 이벤트 스트리밍 대신 폴링(15s)을 사용한다(안정성 우선). 마지막 정상 수집 시각은 `settings.last_monitor_ok_at`에 저장하고 API/CLI/MOTD에 노출한다.
 4. **미관리 탐지 규칙**: 관리되는 컨테이너 = (서비스 컴포넌트에 등록된 매칭) ∪ (compose label 매칭). 나머지는 unmanaged. 추정 서비스는 compose project 이름과 이름 유사도로 힌트만 제시한다.
 5. **포트 점유 확인**: Docker 포트 매핑(등록 vs 실제) + 소켓 바인딩 시도(127.0.0.1/0.0.0.0/::)의 교집합으로 판정. 예약은 DB 트랜잭션 + 고유 인덱스(proto, host_port, bind_addr)로 충돌 방지.
@@ -60,7 +60,7 @@ n100-service-hub/  (배포: docker compose, 개발: 로컬 프로세스)
 
 ### 포트
 - `GET /ports` → PortRegistry 항목 전체(예약/실제/충돌/프록시 상태 포함)
-- `GET /ports/available?count=5&range=8000-9000&protocol=tcp` → 후보 목록
+- `GET /ports/available?count=5&range=50000-59999&protocol=tcp` → 후보 목록
 - `POST /ports/reservations` `{service_id, component, host_port, protocol, bind_addr, container_port, exposure}` → 충돌 시 409
 - `DELETE /ports/reservations/{id}`
 
@@ -70,10 +70,13 @@ n100-service-hub/  (배포: docker compose, 개발: 로컬 프로세스)
 - `GET /resources/services` → 서비스별 집계
 - `GET /resources/warnings` → 임계값 판정 경고
 
-### 배포 (Phase 3)
-- `POST /deployments/plan` (service.yaml 경로 또는 내용) → 검증 결과 + 변경 계획
+### 배포 (Phase 3 — 구현)
+- `POST /deployments/plan` (service.yaml 경로 또는 내용) → 검증 결과 + 변경 계획 (컨테이너 무변경)
 - `POST /deployments` `{service_id, confirmed}` → `{deployment_id}` (비동기)
+- `POST /deployments/{id}/rollback` `{confirmed}` → 성공 스냅샷으로 재배포
 - `GET /deployments[?service_id=]`, `GET /deployments/{id}`, `GET /deployments/{id}/logs`
+- `POST /services/{id}/source` (tar.gz, `HUB_ENABLE_SOURCE_UPLOAD=true`) → SSH 없이 소스 동기화
+- `GET /system/capabilities` → 배포 게이트/API 키 scope/포트 대역/업로드 가능 여부
 
 ### 기타
 - `GET /events?severity=&service_id=&limit=`

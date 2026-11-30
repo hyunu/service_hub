@@ -23,6 +23,13 @@
 - `schemas/`, `templates/` — 표준 서비스 정의
 - `docs/` — 설계·상태 문서 (요구사항 변경 시 REQUIREMENTS.md부터 갱신)
 
+## AI/MCP
+
+- MCP 서버: `mcp-server/` — 원격 HTTP(`:8422`, tailnet) 또는 로컬 stdio.
+- AI 스킬: `.opencode/skills/service-hub/SKILL.md`.
+- API 키는 `~/.config/n100-hub/api-key`(0600)에 두고 값을 출력/커밋하지 않는다.
+- 설치/온보딩/도구: `docs/MCP.md`, `docs/AI-ONBOARDING.md`, `docs/UNATTENDED-DEPLOY.md`.
+
 ## 테스트 게이트
 
 - 백엔드: `cd backend && uv run pytest` — 특히 기존 서비스 보호 테스트(§19.6)가 실패하면 어떤 배포도 진행하지 않는다.

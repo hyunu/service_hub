@@ -30,10 +30,16 @@ N100 PC 한 대에서 운영하는 여러 Docker Compose 기반 서비스를 통
 | `schemas/`, `templates/` | 표준 서비스 정의 스키마와 신규 서비스 템플릿 |
 | `compose.yaml` | 관리 시스템 자체 배포 (Docker 소켓은 backend에만 마운트) |
 
+## 브랜치
+
+- **`main`이 단일 관리·배포 브랜치다.** 새 기능/수정은 `main`에서 분기해 `main`으로 병합한다.
+- `phase2-3-deploy`는 `main`으로 통합된 **아카이브 브랜치**다.
+- N100 서버 저장소도 `origin/main`을 추적한다.
+
 ## 개발 (로컬)
 
 ```bash
-# 백엔드 (기본 127.0.0.1:8420, 배포 기능 잠금: HUB_ENABLE_DEPLOY=false)
+# 백엔드 (기본 127.0.0.1:8420, 배포 게이트 기본값: HUB_ENABLE_DEPLOY=false)
 cd backend && uv sync && HUB_DB_PATH=../data/hub.db HUB_STATUS_CACHE=../data/status.json \
   uv run uvicorn app.main:app --port 8420
 
@@ -69,6 +75,8 @@ AI 코딩 도구가 개발 결과를 허브에 직접 등록·배포 요청할 �
 cd mcp-server && uv sync && uv run hub-mcp --print-config
 ```
 
+로컬 stdio 예시(Claude/Cursor 형식):
+
 ```json
 {
   "mcpServers": {
@@ -81,7 +89,26 @@ cd mcp-server && uv sync && uv run hub-mcp --print-config
 }
 ```
 
-원격(HTTP)만 쓰는 PC에서 소스를 올릴 때는 `./scripts/hub-source-upload.sh <service-id> <project-dir>`.
+OpenCode 원격 MCP(권장, N100 상주):
+
+```jsonc
+{
+  "mcp": {
+    "servers": {
+      "n100-service-hub": {
+        "type": "remote",
+        "url": "http://<tailnet-ip>:8422/mcp",
+        "oauth": false,
+        "headers": { "X-API-Key": "<발급받은 키>" }
+      }
+    }
+  }
+}
+```
+
+- 키는 `~/.config/n100-hub/api-key`(0600)에 두고 **채팅/로그/커밋에 출력하지 않는다.**
+- 저장소의 AI 스킬: `.opencode/skills/service-hub/SKILL.md` (서비스 조회 → 소스 → 계획 → 배포 → 롤백).
+- 원격(HTTP)만 쓰는 PC에서 소스를 올릴 때는 `./scripts/hub-source-upload.sh <service-id> <project-dir>`.
 
 제공 도구: 상태/서비스/컨테이너/포트 조회, `service.yaml` 등록, 미관리 컨테이너 연결,
 배포 계획/실행/상태. 배포는 기존 잠금(`HUB_ENABLE_DEPLOY`)을 그대로 따른다.
@@ -113,7 +140,7 @@ cd mcp-server && uv run pytest   # MCP 도구/변환 로직
 ## 안전 정책 요약
 
 - Docker 소켓은 백엔드에만 마운트. 프런트엔드/외부 서비스 금지.
-- 임의 셸 실행 API 없음. 배포는 검증을 거친 제한 작업만 (Phase 3).
+- 임의 셸 실행 API 없음. 배포는 Phase 3 실행기의 제한 작업(compose config/up/down + 헬스체크)만 수행하며 기본 잠금이다.
 - 서비스 삭제 API는 관리 DB 레코드만 삭제하고 컨테이너/볼륨은 건드리지 않는다.
 - 관리 UI 포트(8420)는 기본 루프백 바인드. 외부 노출 시 방화벽 필수.
 - 상세 위험 모델과 통제: [docs/SECURITY.md](docs/SECURITY.md)

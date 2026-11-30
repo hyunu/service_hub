@@ -7,6 +7,7 @@
 - 코드: `mcp-server/` (패키지 `hub-mcp`)
 - 전송: `stdio`(로컬 실행) 또는 **Streamable HTTP**(상주 서버)
 - 안전: REST API만 호출하며 **임의 셸 실행 도구는 없습니다.**
+- AI 스킬: `.opencode/skills/service-hub/SKILL.md` (MCP 도구 우선 사용 절차)
 
 ## 1. 상주 서버 (N100)
 
@@ -256,9 +257,10 @@ MCP에 접속한 개발 AI가 별도 설명 없이 배포 모델을 이해하도
 | 프롬프트 | `deploy_service(service_id)` | 대화에 배포 절차를 주입 |
 
 서버 `instructions`에도 핵심 모델이 요약되어 있습니다:
-> 허브는 **서버의 `/srv/services/<id>`를 빌드**하며, MCP는 소스 업로드를 하지 않는다.
-> 소스는 SSH rsync 또는 서버 `git pull`로 먼저 동기화하고, 배포 전에
-> `hub_deployment_guide`를 호출하라.
+> 허브는 **서버의 `/srv/services/<id>`를 빌드**한다.
+> 소스는 local stdio MCP의 `hub_service_sync_source`, 원격 모드에서는
+> REST `POST /services/<id>/source`, 또는 SSH/git pull로 먼저 동기화한다.
+> 배포 전에 `hub_deployment_guide`를 호출하라.
 
 권장: AI는 배포/재배포를 시작할 때 **가장 먼저 `hub_deployment_guide`를 호출**하고,
 그 절차(소스 동기화 → scaffold → validate → register → plan → apply)를 따른다.

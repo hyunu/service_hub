@@ -76,8 +76,9 @@ def hub_deployment_guide() -> dict:
     """N100 허브의 **배포 방식**을 반환한다 (모델·사전조건·절차·시크릿·오류·안전).
 
     배포/재배포를 시작하기 전에 반드시 먼저 호출한다. 특히:
-    - 허브는 서버의 /srv/services/<id> 를 빌드하며 MCP는 소스 업로드를 하지 않는다.
-    - 소스는 SSH rsync 또는 서버 git pull 로 먼저 동기화해야 한다.
+    - 허브는 서버의 /srv/services/<id> 를 빌드한다.
+    - 소스는 local stdio MCP의 hub_service_sync_source, 원격 모드의 REST
+      POST /services/<id>/source, 또는 SSH rsync / git pull 로 먼저 동기화한다.
     - 시크릿은 .env(600/660)에 두고 service.yaml에는 이름만 넣는다.
     """
     return deployment_guide()
