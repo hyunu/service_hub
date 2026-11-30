@@ -159,7 +159,8 @@ def find_available_ports(db: Session, settings: Settings, count: int = 5,
 def create_reservation(db: Session, settings: Settings, *, service_id: str,
                        host_port: int, protocol: str = "tcp", bind_addr: str = "0.0.0.0",
                        container_port: int | None = None, component: str | None = None,
-                       exposure: str = "host") -> PortReservation:
+                       exposure: str = "host",
+                       allow_in_use_service_id: str | None = None) -> PortReservation:
     """포트 예약 — §9.3 절차 중 1~8단계.
 
     예약 성공은 실제 바인딩 성공을 의미하지 않는다 (state=reserved로 시작).
@@ -183,15 +184,20 @@ def create_reservation(db: Session, settings: Settings, *, service_id: str,
             f"포트 {host_port}/{protocol}은 이미 {existing.service_id}가 예약했습니다.",
             "already_reserved")
 
+    bound_by_self = False
     for item in build_registry(db):
         if item["host_port"] == host_port and item["protocol"] == protocol \
                 and _addr_matches(item["bind_addr"], bind_addr) and item["in_use"]:
+            if allow_in_use_service_id and item.get("service_id") == allow_in_use_service_id:
+                bound_by_self = True
+                continue
             raise PortConflict(
                 f"포트 {host_port}/{protocol}이 현재 "
                 f"{item.get('container_name') or '다른 컨테이너'}에 의해 실제 점유되어 있습니다.",
                 "in_use")
 
-    if exposure == "host" and not is_port_free_on_host(host_port, bind_addr, protocol):
+    if exposure == "host" and not bound_by_self \
+            and not is_port_free_on_host(host_port, bind_addr, protocol):
         raise PortConflict(f"호스트에서 포트 {host_port}/{protocol} 바인딩이 불가능합니다.",
                            "bind_failed")
 

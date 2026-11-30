@@ -15,6 +15,7 @@ from .docker_client import DockerGateway
 from .monitor import Monitor
 from .routers import auth as auth_router
 from .routers import containers as containers_router
+from .routers import deployments as deployments_router
 from .routers import events as events_router
 from .routers import ports as ports_router
 from .routers import resources as resources_router
@@ -35,6 +36,8 @@ def create_app(settings: Settings | None = None,
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         init_db()
+        from .services.deployments import recover_interrupted_deployments
+        recover_interrupted_deployments()
         set_gateway(monitor.gateway)
         if settings.monitor_enabled:
             monitor.start()
@@ -82,7 +85,7 @@ def create_app(settings: Settings | None = None,
     app.include_router(ports_router.router, prefix=f"{p}")
     app.include_router(resources_router.router, prefix=f"{p}")
     app.include_router(events_router.router, prefix=f"{p}")
-    app.include_router(events_router.deploy_router, prefix=f"{p}")
+    app.include_router(deployments_router.router, prefix=f"{p}")
 
     @app.get("/healthz")
     def healthz():

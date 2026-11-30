@@ -15,6 +15,7 @@ N100 PC 한 대에서 운영하는 여러 Docker Compose 기반 서비스를 통
 | `backend/` | FastAPI + SQLite 백엔드 (Docker 인벤토리, 레지스트리, 모니터, API) |
 | `frontend/` | React + TypeScript + Vite + Tailwind + shadcn/ui 대시보드 |
 | `cli/` | `hub` CLI (사람용/JSON 출력, 종료 코드 구분) |
+| `mcp/` | Service Hub 읽기 전용 MCP 서버 (stdio) |
 | `scripts/` | install.sh / uninstall.sh / backup.sh / motd.sh |
 | `schemas/`, `templates/` | 표준 서비스 정의 스키마와 신규 서비스 템플릿 |
 | `compose.yaml` | 관리 시스템 자체 배포 (Docker 소켓은 backend에만 마운트) |
@@ -31,6 +32,10 @@ cd frontend && npm install && npm run dev    # http://localhost:5173
 
 # CLI (별도 터미널)
 cd cli && uv sync && uv run hub status
+
+# MCP (읽기 전용, OpenCode)
+cd mcp && uv sync
+opencode mcp add service-hub --env HUB_URL=http://127.0.0.1:8420/api/v1 -- "$PWD/run.sh"
 ```
 
 최초 접속 시 관리자 계정을 생성한다. **기본 비밀번호는 존재하지 않는다.**
@@ -52,6 +57,7 @@ MOTD를 원래 상태로 복원한다.
 cd backend  && uv run pytest     # 서비스/포트/컨테이너/자원/인증 + 기존 서비스 보호 테스트(§19.6)
 cd frontend && npm run test && npm run build
 cd cli      && uv run pytest
+cd mcp      && uv run pytest
 ```
 
 **게이트:** 기존 서비스 보호 테스트(신규 미관리 컨테이너 생성 → 인벤토리 수집 후
@@ -60,7 +66,7 @@ cd cli      && uv run pytest
 ## 안전 정책 요약
 
 - Docker 소켓은 백엔드에만 마운트. 프런트엔드/외부 서비스 금지.
-- 임의 셸 실행 API 없음. 배포는 검증을 거친 제한 작업만 (Phase 3).
+- 임의 셸 실행 API 없음. 배포는 검증을 거친 제한 작업만 수행하며 기본 `HUB_ENABLE_DEPLOY=false`로 잠겨 있다.
 - 서비스 삭제 API는 관리 DB 레코드만 삭제하고 컨테이너/볼륨은 건드리지 않는다.
 - 관리 UI 포트(8420)는 기본 루프백 바인드. 외부 노출 시 방화벽 필수.
 - 상세 위험 모델과 통제: [docs/SECURITY.md](docs/SECURITY.md)

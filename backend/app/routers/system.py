@@ -37,6 +37,8 @@ def system_status(request: Request, db: Session = Depends(get_db)):
 
     return {
         "hub_name": settings.name,
+        "hub": {"name": settings.name, "version": "0.1.0",
+                "deploy_enabled": settings.enable_deploy},
         "server": _server_summary(db),
         "docker": docker_row.value if docker_row else {"connected": False},
         "counts": {

@@ -109,10 +109,11 @@ export default function DeploymentDetail() {
       <div className="mb-4 flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
         <Rocket className="mt-0.5 h-4 w-4 shrink-0" />
         <div>
-          <strong className="font-semibold">배포 비활성화됨 (읽기 전용)</strong>
+          <strong className="font-semibold">배포 이력</strong>
           <p className="mt-0.5">
-            이 배포는 기록된 이력입니다. 재실행/롤백 API는 현재 빌드에서 제공되지 않습니다 (
-            <span className="font-mono">HUB_ENABLE_DEPLOY=false</span>).
+            단계별 실행 기록입니다. 새 배포는 서비스 상세의 Deployment 탭에서 계획 검증 후
+            승인하여 실행합니다. 자동 롤백은 지원하지 않습니다(
+            <span className="font-mono">HUB_ENABLE_DEPLOY=true</span> 필요).
           </p>
         </div>
       </div>

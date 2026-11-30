@@ -22,7 +22,10 @@ services:
       HUB_PORT: 8420
       HUB_DB_PATH: /data/hub.db
       HUB_STATUS_CACHE: /data/status.json
-      HUB_ENABLE_DEPLOY: "false"
+      # 호스트의 .env에서 제어한다. 기본값은 안전하게 false.
+      HUB_ENABLE_DEPLOY: "${HUB_ENABLE_DEPLOY:-false}"
+      # 컨테이너 안에서는 항상 마운트 경로(/srv/services)를 사용한다.
+      HUB_SERVICES_DIR: /srv/services
     volumes:
       - hub-data:/data
       - ${HUB_DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock

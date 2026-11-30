@@ -11,6 +11,7 @@ import {
   Trash2,
 } from "lucide-react";
 import {
+  applyDeployment,
   deleteService,
   fetchDeployments,
   fetchHostResources,
@@ -548,31 +549,65 @@ function ServiceEndpoints({ serviceId }: { serviceId: string }) {
 }
 
 function ServiceDeployment({ serviceId }: { serviceId: string }) {
+  const navigate = useNavigate();
   const [items, setItems] = React.useState<Deployment[] | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const [message, setMessage] = React.useState<string | null>(null);
+
+  const load = React.useCallback(() => {
+    setError(null);
+    fetchDeployments({ service_id: serviceId })
+      .then((d) => setItems(d))
+      .catch((e) => setError(isApiError(e) ? e.message : "배포 이력을 불러오지 못했습니다."));
+  }, [serviceId]);
 
   React.useEffect(() => {
-    let alive = true;
-    fetchDeployments({ service_id: serviceId })
-      .then((d) => alive && setItems(d))
-      .catch((e) => alive && setError(isApiError(e) ? e.message : "배포 이력을 불러오지 못했습니다."));
-    return () => {
-      alive = false;
-    };
-  }, [serviceId]);
+    load();
+  }, [load]);
+
+  const deploy = async () => {
+    const ok = window.confirm(
+      `${serviceId} 서비스를 배포할까요?\n\n` +
+        "- 배포 계획 검증을 통과해야 합니다.\n" +
+        "- 기존 컨테이너가 재생성될 수 있습니다.\n" +
+        "- 자동 롤백은 지원하지 않습니다.",
+    );
+    if (!ok) return;
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const dep = await applyDeployment(serviceId);
+      const id = dep.deployment_id ?? dep.id;
+      setMessage(`배포 요청됨: ${id}`);
+      load();
+      if (id) navigate(`/deployments/${id}`);
+    } catch (e) {
+      setError(isApiError(e) ? e.message : "배포 요청에 실패했습니다.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
-        <Rocket className="mt-0.5 h-4 w-4 shrink-0" />
-        <div>
-          <strong className="font-semibold">배포 비활성화됨 (Phase 1)</strong>
-          <p className="mt-0.5">
-            현재 빌드는 읽기 전용 단계이며 <span className="font-mono">HUB_ENABLE_DEPLOY=false</span>{" "}
-            로 잠겨 있습니다. 배포 실행/재시작/삭제 API는 사용할 수 없습니다.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" onClick={() => void deploy()} disabled={busy}>
+          <Rocket className="h-3.5 w-3.5" />
+          {busy ? "요청 중…" : "배포 실행"}
+        </Button>
+        <Button variant="outline" size="sm" onClick={load} disabled={busy}>
+          <RefreshCw className="h-3.5 w-3.5" />
+          새로고침
+        </Button>
+        {message ? <span className="text-xs text-muted-foreground">{message}</span> : null}
       </div>
+      <p className="text-[11px] leading-relaxed text-muted-foreground">
+        실행하려면 서버에서 <span className="font-mono">HUB_ENABLE_DEPLOY=true</span> 여야 하며,
+        계획 검증(포트/Compose/보안)을 통과해야 합니다. 배포 후 헬스체크가 실패하면 상태가
+        <span className="font-mono"> failed</span>로 기록되며 자동 롤백되지 않습니다.
+      </p>
 
       {error ? <ErrorState message={error} /> : null}
       {!items ? (

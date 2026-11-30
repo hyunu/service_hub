@@ -19,6 +19,13 @@ class Settings(BaseSettings):
     enable_deploy: bool = False           # Phase 3 잠금 — 기본 false
     docker_socket: str = "/var/run/docker.sock"
 
+    # Phase 3 배포 실행기
+    services_dir: str = "/srv/services"    # 배포 허용 루트 (이 밖의 경로는 거부)
+    deploy_timeout: int = 600              # docker compose 실행 제한(초)
+    healthcheck_timeout: int = 30           # 배포 후 헬스체크 대기(초)
+    healthcheck_interval: float = 2.0
+    healthcheck_ports: bool = True          # 호스트 포트 연결 확인 여부
+
     # 자원 임계값 (%)
     mem_warn_pct: float = 80
     mem_crit_pct: float = 90
@@ -29,8 +36,8 @@ class Settings(BaseSettings):
     cpu_sustain_seconds: int = 60
 
     # 포트 정책
-    port_scan_min: int = 8000
-    port_scan_max: int = 8999
+    port_scan_min: int = 50000
+    port_scan_max: int = 59999
     protected_ports: list[int] = [22]
 
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]

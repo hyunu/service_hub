@@ -11,9 +11,11 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+import getpass
 import json
 import os
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -41,10 +43,57 @@ def base_url() -> str:
     return os.environ.get("HUB_URL", DEFAULT_BASE).rstrip("/")
 
 
+# ------------------------------------------------------------- session ----
+
+def session_path() -> Path:
+    return Path(os.environ.get("HUB_SESSION_FILE", "~/.config/hub/session.json")).expanduser()
+
+
+def load_session() -> dict[str, Any]:
+    path = session_path()
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def save_session(data: dict[str, Any]) -> None:
+    path = session_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data), encoding="utf-8")
+    os.chmod(path, 0o600)
+
+
+def clear_session() -> None:
+    try:
+        session_path().unlink()
+    except FileNotFoundError:
+        pass
+
+
+def _session_for_base() -> dict[str, Any]:
+    data = load_session()
+    if data.get("base_url") and data["base_url"] != base_url():
+        return {}
+    return data
+
+
 def api(path: str, method: str = "GET", payload: dict[str, Any] | None = None) -> Any:
     url = f"{base_url()}{path}"
+    session = _session_for_base()
+    cookies = session.get("cookies") or {}
+    headers: dict[str, str] = {}
+    if method not in ("GET", "HEAD", "OPTIONS"):
+        csrf = session.get("csrf")
+        if csrf:
+            headers["X-CSRF-Token"] = str(csrf)
     try:
-        resp = httpx.request(method, url, json=payload, timeout=10.0)
+        with httpx.Client(cookies=cookies, timeout=10.0) as client:
+            resp = client.request(method, url, json=payload, headers=headers)
+            new_cookies = {c.name: c.value for c in client.cookies.jar}
     except httpx.HTTPError as exc:
         raise CliError(
             f"Service Hub에 연결할 수 없습니다: {url}\n"
@@ -52,6 +101,12 @@ def api(path: str, method: str = "GET", payload: dict[str, Any] | None = None) -
             f"  확인: 백엔드 실행 여부와 HUB_URL 환경변수를 확인하세요.",
             EXIT_UNREACHABLE,
         ) from exc
+    if new_cookies and new_cookies != cookies:
+        session.update({"base_url": base_url(), "cookies": new_cookies})
+        save_session(session)
+    if resp.status_code == 401:
+        hint = "`hub auth login`으로 로그인하거나 루프백/SSH 터널로 접속하세요."
+        raise CliError(f"{_detail(resp)}\n  {hint}", EXIT_REJECTED)
     if resp.status_code == 404:
         raise CliError(_detail(resp), EXIT_NOTFOUND)
     if resp.status_code >= 400:
@@ -329,27 +384,50 @@ def cmd_deploy_plan(args: argparse.Namespace) -> None:
     if not path.exists():
         raise CliError(f"파일을 찾을 수 없습니다: {path}", EXIT_NOTFOUND)
     doc = _load_yaml(path)
-    try:
-        data = api("/deployments/plan", method="POST", payload={"service_definition": doc})
-    except CliError as exc:
-        if exc.exit_code == EXIT_REJECTED and "Phase 3" in str(exc):
-            raise CliError(
-                "배포 기능은 아직 비활성화되어 있습니다 (Phase 3). "
-                "현재는 `hub service validate`로 정의 파일 검증만 가능합니다.", EXIT_REJECTED
-            ) from exc
-        raise
-    emit(data, args.json, lambda d: print(json.dumps(d, ensure_ascii=False, indent=2)))
+    payload: dict[str, Any] = {"service_definition": doc}
+    if args.deployment_path:
+        payload["deployment_path"] = args.deployment_path
+    data = api("/deployments/plan", method="POST", payload=payload)
+    emit(data, args.json,
+         lambda d: print(json.dumps(d, ensure_ascii=False, indent=2)))
 
 
 def cmd_deploy_apply(args: argparse.Namespace) -> None:
-    try:
-        data = api("/deployments", method="POST",
-                   payload={"service_id": args.service_id, "confirmed": args.yes})
-    except CliError as exc:
-        if exc.exit_code == EXIT_REJECTED:
-            raise CliError(f"배포가 거부되었습니다: {exc}", exc.exit_code) from exc
-        raise
-    emit(data, args.json, lambda d: print(f"배포 요청됨: {d.get('deployment_id')}"))
+    if not args.yes:
+        raise CliError(
+            "배포는 위험 작업입니다. 계획을 확인한 뒤 --yes로 승인하세요.",
+            EXIT_USAGE,
+        )
+    data = api("/deployments", method="POST",
+               payload={"service_id": args.service_id, "confirmed": True})
+    dep_id = data.get("deployment_id")
+
+    def render(d: dict[str, Any]) -> None:
+        print(f"배포 요청됨: {dep_id} (status={d.get('status')})")
+        print(f"확인: hub deploy status {dep_id}")
+
+    if not (args.json and args.wait):
+        emit(data, args.json, render)
+    if not args.wait or not dep_id:
+        return
+
+    deadline = time.time() + max(1, args.timeout)
+    final: dict[str, Any] | None = None
+    while time.time() < deadline:
+        final = api(f"/deployments/{dep_id}")
+        if final.get("status") in ("succeeded", "failed", "cancelled"):
+            break
+        time.sleep(2)
+    if final is None or final.get("status") not in ("succeeded", "failed", "cancelled"):
+        raise CliError(f"배포 상태 확인 시간 초과: {dep_id}", EXIT_ERR)
+    if args.json:
+        print(json.dumps(final, ensure_ascii=False, indent=2))
+    else:
+        print(f"배포 결과: {final.get('status')}")
+        if final.get("error"):
+            print(f"오류: {final['error']}", file=sys.stderr)
+    if final.get("status") != "succeeded":
+        sys.exit(EXIT_ERR)
 
 
 def cmd_deploy_status(args: argparse.Namespace) -> None:
@@ -357,6 +435,55 @@ def cmd_deploy_status(args: argparse.Namespace) -> None:
     emit(data, args.json,
          lambda d: print(f"{d.get('deployment_id')}  {d.get('status')}  "
                          f"service={d.get('service_id')}"))
+
+
+def cmd_deploy_logs(args: argparse.Namespace) -> None:
+    data = api(f"/deployments/{args.deployment_id}/logs")
+    emit(data, args.json,
+         lambda d: [print(f"{line.get('ts', '-')} {line.get('message', '')}")
+                    for line in d.get("lines", [])])
+
+
+# ---------------------------------------------------------------- auth ----
+
+def cmd_auth_login(args: argparse.Namespace) -> None:
+    username = args.username or input("사용자명: ").strip()
+    password = getpass.getpass("비밀번호: ")
+    url = f"{base_url()}/auth/login"
+    try:
+        with httpx.Client(timeout=10.0) as client:
+            resp = client.post(url, json={"username": username, "password": password})
+            if resp.status_code >= 400:
+                raise CliError(_detail(resp), EXIT_REJECTED)
+            body = resp.json()
+            cookies = {c.name: c.value for c in client.cookies.jar}
+    except httpx.HTTPError as exc:
+        raise CliError(f"Service Hub에 연결할 수 없습니다: {url}\n  원인: {exc}",
+                       EXIT_UNREACHABLE) from exc
+    csrf = body.get("csrf_token")
+    if not csrf:
+        raise CliError("로그인 응답에 CSRF 토큰이 없습니다", EXIT_ERR)
+    save_session({"base_url": base_url(), "cookies": cookies, "csrf": csrf,
+                  "username": username})
+    emit({"authenticated": True, "username": username,
+          "session_file": str(session_path())}, args.json,
+         lambda d: print(f"로그인됨: {d['username']} (세션: {d['session_file']})"))
+
+
+def cmd_auth_logout(args: argparse.Namespace) -> None:
+    try:
+        api("/auth/logout", method="POST")
+    finally:
+        clear_session()
+    emit({"authenticated": False}, args.json, lambda d: print("로그아웃되었습니다."))
+
+
+def cmd_auth_status(args: argparse.Namespace) -> None:
+    data = api("/auth/session")
+    emit(data, args.json, lambda d: print(
+        f"인증됨: {d.get('username')}" if d.get("authenticated")
+        else ("초기 관리자 설정이 필요합니다." if d.get("setup_required")
+              else "로그인되지 않았습니다. `hub auth login`을 실행하세요.")))
 
 
 # ---------------------------------------------------------------- parser ----
@@ -369,14 +496,16 @@ def build_parser() -> argparse.ArgumentParser:
             "예제:\n"
             "  hub status\n"
             "  hub status --json\n"
+            "  hub auth login --username admin\n"
             "  hub service list --category web\n"
             "  hub service show ai-platform --json\n"
             "  hub service validate ./my-service/service.yaml\n"
-            "  hub port available --count 5 --range 8000-9000\n"
+            "  hub port available --count 5 --range 50000-59999\n"
             "  hub orphan list\n"
             "  hub resource\n"
             "  hub logs ai-platform --tail 100\n"
-            "  hub deploy plan ./service.yaml --json\n"
+            "  hub deploy plan /srv/services/sherpa/service.yaml --json\n"
+            "  hub deploy apply sherpa --yes --wait\n"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -409,7 +538,7 @@ def build_parser() -> argparse.ArgumentParser:
     pl.set_defaults(func=cmd_port_list)
     pa = prt.add_parser("available", help="가용 포트 후보")
     pa.add_argument("--count", type=int, default=5)
-    pa.add_argument("--range", dest="range", help="예: 8000-9000")
+    pa.add_argument("--range", dest="range", help="예: 50000-59999")
     pa.add_argument("--protocol", default="tcp", choices=["tcp", "udp"])
     pa.add_argument("--json", action="store_true")
     pa.set_defaults(func=cmd_port_available)
@@ -432,17 +561,37 @@ def build_parser() -> argparse.ArgumentParser:
     dep = sub.add_parser("deploy", help="표준 배포").add_subparsers(dest="cmd", required=True)
     dp = dep.add_parser("plan", help="배포 계획 생성")
     dp.add_argument("path")
+    dp.add_argument("--deployment-path",
+                    help="서버의 서비스 디렉터리 (생략 시 HUB_SERVICES_DIR/<service-id>)")
     dp.add_argument("--json", action="store_true")
     dp.set_defaults(func=cmd_deploy_plan)
     da = dep.add_parser("apply", help="배포 실행")
     da.add_argument("service_id")
-    da.add_argument("--yes", action="store_true", help="확인 토큰 자동 승인")
+    da.add_argument("--yes", action="store_true", help="위험 작업 승인 (필수)")
+    da.add_argument("--wait", action="store_true", help="완료까지 상태를 폴링")
+    da.add_argument("--timeout", type=int, default=300, help="--wait 제한 시간(초)")
     da.add_argument("--json", action="store_true")
     da.set_defaults(func=cmd_deploy_apply)
     dst = dep.add_parser("status", help="배포 작업 상태")
     dst.add_argument("deployment_id")
     dst.add_argument("--json", action="store_true")
     dst.set_defaults(func=cmd_deploy_status)
+    dl = dep.add_parser("logs", help="배포 단계 로그")
+    dl.add_argument("deployment_id")
+    dl.add_argument("--json", action="store_true")
+    dl.set_defaults(func=cmd_deploy_logs)
+
+    auth = sub.add_parser("auth", help="세션 인증").add_subparsers(dest="cmd", required=True)
+    al = auth.add_parser("login", help="로그인 (세션 저장)")
+    al.add_argument("--username")
+    al.add_argument("--json", action="store_true")
+    al.set_defaults(func=cmd_auth_login)
+    ao = auth.add_parser("logout", help="로그아웃 및 세션 삭제")
+    ao.add_argument("--json", action="store_true")
+    ao.set_defaults(func=cmd_auth_logout)
+    ast = auth.add_parser("status", help="세션 상태")
+    ast.add_argument("--json", action="store_true")
+    ast.set_defaults(func=cmd_auth_status)
 
     return p
 

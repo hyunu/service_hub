@@ -516,14 +516,34 @@ export interface DeploymentStep {
 
 export interface Deployment {
   id: string;
+  deployment_id?: string;
   service_id: string;
   status: DeploymentStatus | string;
-  requested_by: string;
+  requested_by?: string;
   error: string | null;
   started_at: string | null;
   finished_at: string | null;
   plan?: unknown;
   steps?: DeploymentStep[];
+}
+
+export interface DeploymentBlock {
+  code: string;
+  message: string;
+}
+
+export interface DeploymentPlan {
+  service_id: string;
+  service_name?: string | null;
+  action?: string;
+  result: "ready" | "blocked" | string;
+  ready: boolean;
+  deployment_path?: string;
+  project_name?: string;
+  blocked_reasons?: DeploymentBlock[];
+  warnings?: DeploymentBlock[];
+  ports?: Array<{ host_port: number; protocol: string; state?: string }>;
+  [key: string]: unknown;
 }
 
 export interface DeploymentListQuery {
@@ -756,6 +776,13 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   }
 
   return payload as T;
+}
+
+/** 백엔드는 목록을 `{items: [...]}`로 반환한다. 배열 응답도 허용한다. */
+function unwrapList<T>(data: T[] | { items?: T[] } | null | undefined): T[] {
+  if (Array.isArray(data)) return data;
+  if (data && typeof data === "object" && Array.isArray(data.items)) return data.items;
+  return [];
 }
 
 function get<T>(path: string, query?: RequestOptions["query"], signal?: AbortSignal) {
@@ -1002,11 +1029,16 @@ export function fetchResourceWarnings(signal?: AbortSignal): Promise<ResourceWar
 /* 배포 (Phase 3 — 조회 전용)                                           */
 /* ------------------------------------------------------------------ */
 
-export function fetchDeployments(
+export async function fetchDeployments(
   query?: DeploymentListQuery,
   signal?: AbortSignal,
 ): Promise<Deployment[]> {
-  return get<Deployment[]>("/deployments", { ...query }, signal);
+  const data = await get<Deployment[] | { items: Deployment[] }>(
+    "/deployments",
+    { ...query },
+    signal,
+  );
+  return unwrapList(data);
 }
 
 export function fetchDeployment(id: string, signal?: AbortSignal): Promise<Deployment> {
@@ -1020,16 +1052,46 @@ export function fetchDeploymentLogs(
   return get<ServiceLogs>(`/deployments/${encodeURIComponent(id)}/logs`, undefined, signal);
 }
 
+/** 배포 계획 — 상태를 바꾸지 않는다. */
+export function planDeployment(payload: {
+  service_definition: unknown;
+  deployment_path?: string;
+  service_id?: string;
+}): Promise<DeploymentPlan> {
+  return send<DeploymentPlan>("/deployments/plan", "POST", payload);
+}
+
+/** 승인된 배포 실행. 서버에서 HUB_ENABLE_DEPLOY=true 가 필요하다. */
+export function applyDeployment(serviceId: string): Promise<Deployment> {
+  return send<Deployment>("/deployments", "POST", {
+    service_id: serviceId,
+    confirmed: true,
+  });
+}
+
 /* ------------------------------------------------------------------ */
 /* 이벤트 / 감사 / 검색                                                 */
 /* ------------------------------------------------------------------ */
 
-export function fetchEvents(query?: EventQuery, signal?: AbortSignal): Promise<HubEvent[]> {
-  return get<HubEvent[]>("/events", { ...query }, signal);
+export async function fetchEvents(
+  query?: EventQuery,
+  signal?: AbortSignal,
+): Promise<HubEvent[]> {
+  const data = await get<HubEvent[] | { items: HubEvent[] }>(
+    "/events",
+    { ...query },
+    signal,
+  );
+  return unwrapList(data);
 }
 
-export function fetchAuditLogs(limit = 100, signal?: AbortSignal): Promise<AuditLog[]> {
-  return get<AuditLog[]>("/audit-logs", { limit }, signal);
+export async function fetchAuditLogs(limit = 100, signal?: AbortSignal): Promise<AuditLog[]> {
+  const data = await get<AuditLog[] | { items: AuditLog[] }>(
+    "/audit-logs",
+    { limit },
+    signal,
+  );
+  return unwrapList(data);
 }
 
 /** 원시 검색 응답 → 그룹화 결과 (문자열/�터 모두 허용) */

@@ -1,0 +1,16 @@
+{
+  "mcp": {
+    "servers": {
+      "service-hub": {
+        "type": "local",
+        "command": [
+          "mcp/run.sh"
+        ],
+        "codemode": true,
+        "environment": {
+          "HUB_URL": "http://127.0.0.1:8420/api/v1"
+        }
+      }
+    }
+  }
+}

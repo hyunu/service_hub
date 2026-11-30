@@ -1,6 +1,6 @@
 # IMPLEMENTATION STATUS
 
-최종 갱신: 2026-10-21 (Phase 1 — 로컬 검증 완료)
+최종 갱신: 2026-12-01 (Phase 3 — 배포 계획/실행기 구현, 로컬 검증)
 
 ## 완료
 - **Phase 0**: 환경 조사(개발 머신 macOS / Docker 29.4.3, 기존 컨테이너 19개),
@@ -12,19 +12,28 @@
   - 프론트엔드 (React 19 + Vite + Tailwind v4): Setup/Login/Overview/Services/ServiceDetail/
     Containers/Ports/Deployments/DeploymentDetail/Resources/Events/Settings 12개 페이지.
   - CLI (`hub`): status, service validate 등. 스키마(`service.schema.v1.json`) 포함.
+  - MCP (`mcp/`): 읽기 전용 Service Hub 도구 8종(상태/서비스/포트/자원/로그). OpenCode 등록 완료.
   - 스크립트: install/uninstall/backup/dev-smoke/motd.
   - 문서: README, AI-OPERATIONS, AGENTS, backend/README, frontend/README.
-- 배포 실행 경로는 `HUB_ENABLE_DEPLOY=false`로 잠김 (Phase 3).
+- **Phase 3 (배포 계획/실행기)**:
+  - `POST /api/v1/deployments/plan`: 스키마/Compose/포트/환경변수/보안/자원 검증과 변경 계획.
+  - `POST /api/v1/deployments`: `HUB_ENABLE_DEPLOY=true` + `confirmed=true` + 세션/CSRF일 때
+    비동기 실행. `docker compose config/up`만 사용하고 서비스 디렉터리 밖 경로는 거부.
+  - 배포 단계/상태/오류 이력, 호스트 포트 자동 예약(충돌 재검사), 컨테이너/포트 헬스체크.
+  - CLI `hub auth login`, `hub deploy plan/apply/status/logs` 추가.
+  - 프런트엔드 서비스 상세에서 승인 후 배포 실행.
+  - 기본값은 여전히 `HUB_ENABLE_DEPLOY=false` (잠금). Traefik 자동 라우팅은 미구현.
 
-## 테스트 결과 (2026-10-21, 로컬 macOS 개발 머신)
+## 테스트 결과 (2026-12-01, 로컬 macOS 개발 머신)
 
 | 게이트 | 명령 | 결과 |
 |---|---|---|
-| 백엔드 | `cd backend && uv run pytest` | **52 passed** |
-| §19.6 기존 서비스 보호 | `uv run pytest tests/test_protection.py -v` | **1 passed (실제 Docker 데몬 사용, skip 아님)** |
-| CLI | `cd cli && uv run pytest` | **14 passed** |
+| 백엔드 | `cd backend && uv run pytest` | **74 passed, 1 skipped** |
+| §19.6 기존 서비스 보호 | `uv run pytest tests/test_protection.py -v` | **1 skipped (Docker 데몬 미가동)** |
+| CLI | `cd cli && uv run pytest` | **19 passed** |
+| MCP | `cd mcp && uv run pytest` | **9 passed** |
 | 프론트엔드 테스트 | `npm run test --prefix frontend` | **30 passed (6 files)** |
-| 프론트엔드 빌드 | `npm run build --prefix frontend` | **성공** (tsc 0 errors, 471 kB js / 34.6 kB css) |
+| 프론트엔드 빌드 | `npm run build --prefix frontend` | **성공** (tsc 0 errors) |
 
 ### 실제 환경 기동 검증 (Mock 아님)
 - 백엔드를 실 Docker 데몬과 함께 기동 → `/api/v1/system/status`가 Docker 29.4.3 연결,
@@ -32,7 +41,9 @@
 - `/containers` 19건, `/orphans` 19건, `/ports` 실제 바인딩 6건, `/resources/host`·`/containers`
   실측 수집, status.json 캐시 생성, MOTD 렌더, `hub status` 및 `hub status --json`(순수 JSON) OK.
 - 프론트엔드 Vite dev 서버 → `/api` 프록시 → 백엔드 → Docker 전 구간 연결 확인.
-- 배포 엔드포인트(`/deployments/plan`, `/deployments`) → 인증 필요 + `deploy_disabled` 확인.
+- 배포 계획(`/deployments/plan`) → 루프백에서 인증 없이 검증 가능.
+- 배포 실행(`/deployments`) → 기본 `deploy_disabled`(503), `HUB_ENABLE_DEPLOY=true` +
+  `confirmed=true` + 세션/CSRF일 때만 실행됨을 확인.
 
 ### 기존 서비스 보호 확인
 - 검증 전/후 Docker 컨테이너 **19개 동일**(동일 이름/프로젝트), 네트워크/볼륨 무변경.
@@ -42,14 +53,14 @@
 - **실제 N100(Linux) 서버 미검증** — 아래 모든 결과는 macOS 개발 머신의 로컬 검증이다.
   로컬/개발 검증 ≠ 서버 검증. N100 배포 후 재검증 필요.
 - 온도 센서(`temperature_c`)는 Linux (`coretemp`/`cpu_thermal`)에서만 값이 나옴 — macOS는 `null`.
-- Traefik 연동, 배포 실행기는 Phase 3 범위.
+- Traefik 라우팅 자동 구성은 미구현 — `exposure: proxy`는 수동 설정/확인 필요.
+- 배포 실행기는 구현됐지만 실제 N100 Docker 데몬에서 §19.6/배포 검증이 아직 필요하다.
 - MOTD 백업/복원 실기능은 Linux에서만 동작.
 - 세션은 인메모리 저장 → 백엔드 재시작 시 로그아웃됨 (Phase 1 허용, 문서화됨).
 
 ## 남은 작업
-- Phase 2: service.yaml 검증 워크플로우, AI 규칙 파일
-- Phase 3: 배포 계획/실행기/헬스체크/Traefik
-- Phase 4: 권한 강화, 백업/복구, 추세 분석
+- Phase 3: Traefik 라우팅 자동 구성, 실제 N100 Docker 데몬에서 §19.6/배포 검증
+- Phase 4: 권한 강화, 백업/복구, 롤백 정책, 추세 분석
 
 ## 다음 실행 단계
 - N100 서버 배포 후 `docs/SECURITY.md` 절차에 따라 실환경 재검증 (§19.6 포함).

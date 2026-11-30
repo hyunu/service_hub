@@ -699,14 +699,14 @@ export async function mockRequest(
   if (path === "/ports" && method === "GET") return json(ports);
   if (path === "/ports/available") {
     const count = Number(query.get("count") ?? 5);
-    const range = query.get("range") ?? "8000-9000";
+    const range = query.get("range") ?? "50000-59999";
     const proto = query.get("protocol") ?? "tcp";
     const [lo, hi] = range.split("-").map(Number);
     const used = new Set(
       ports.filter((p) => p.protocol === proto).map((p) => p.host_port),
     );
     const out: number[] = [];
-    for (let p = lo || 8000; p <= (hi || 9000) && out.length < count; p++) {
+    for (let p = lo || 50000; p <= (hi || 59999) && out.length < count; p++) {
       if (!used.has(p)) out.push(p);
     }
     return json({ ports: out, count, range, protocol: proto });
@@ -762,6 +762,34 @@ export async function mockRequest(
   if (path === "/resources/warnings") return json(resourceWarnings);
 
   // 배포
+  if (path === "/deployments/plan" && method === "POST") {
+    const def = (body.service_definition ?? {}) as { service?: { id?: string } };
+    return json({
+      service_id: def.service?.id ?? "mock-service",
+      result: "ready",
+      ready: true,
+      blocked_reasons: [],
+      warnings: [],
+      ports: [],
+      requires_confirmation: true,
+      plan_hash: "mock",
+      generated_at: iso(0),
+    });
+  }
+  if (path === "/deployments" && method === "POST") {
+    const dep: Deployment = {
+      id: `dep-mock-${deployments.length + 1}`,
+      service_id: String(body.service_id ?? ""),
+      status: "queued",
+      requested_by: "mock",
+      error: null,
+      started_at: iso(0),
+      finished_at: null,
+      steps: [],
+    };
+    deployments.unshift(dep);
+    return json(dep, 202);
+  }
   if (path === "/deployments" && method === "GET") {
     const sid = query.get("service_id");
     return json(sid ? deployments.filter((d) => d.service_id === sid) : deployments);

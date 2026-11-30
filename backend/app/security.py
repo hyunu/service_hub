@@ -150,6 +150,23 @@ def require_auth(request: Request, db: Session = Depends(get_db),
     return {"username": session["username"]}
 
 
+def require_plan_access(request: Request, db: Session = Depends(get_db),
+                        hub_session: str | None = Cookie(default=None, alias=SESSION_COOKIE)) -> dict:
+    """배포 계획(POST /deployments/plan)은 상태를 바꾸지 않는 읽기 작업이다.
+
+    GET과 동일하게 루프백 전용 바인드에서는 세션 없이 허용하고,
+    그 외 바인드에서는 인증을 요구한다. CSRF는 요구하지 않는다.
+    """
+    session = get_session_info(hub_session)
+    if session is not None:
+        return {"username": session["username"]}
+    client = request.client.host if request.client else ""
+    # 루프백 바인드이거나 실제 요청이 로컬(SSH 터널 포함)이면 허용한다.
+    if get_settings().loopback_only or client in ("127.0.0.1", "::1", "localhost"):
+        return {"username": "local-loopback"}
+    raise HubError(status_code=401, detail="로그인이 필요합니다", code="unauthorized")
+
+
 def get_read_actor(request: Request,
                    hub_session: str | None = Cookie(default=None, alias=SESSION_COOKIE)) -> str:
     """감사 로그용 주체 표기."""

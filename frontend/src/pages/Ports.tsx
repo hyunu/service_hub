@@ -192,7 +192,7 @@ function ReserveDialog({
             max={65535}
             value={form.host_port}
             onChange={(e) => setForm({ ...form, host_port: e.target.value })}
-            placeholder="8080"
+            placeholder="50000"
             aria-invalid={!!fieldErrors.host_port}
           />
           {fieldErrors.host_port ? (
@@ -267,7 +267,7 @@ function ReserveDialog({
 
 function AvailableFinder({ onReserve }: { onReserve: (port: number) => void }) {
   const [count, setCount] = React.useState("5");
-  const [range, setRange] = React.useState("8000-9000");
+  const [range, setRange] = React.useState("50000-59999");
   const [protocol, setProtocol] = React.useState("tcp");
   const [ports, setPorts] = React.useState<number[] | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -316,7 +316,7 @@ function AvailableFinder({ onReserve }: { onReserve: (port: number) => void }) {
               id="avail-range"
               value={range}
               onChange={(e) => setRange(e.target.value)}
-              placeholder="8000-9000"
+              placeholder="50000-59999"
               className="h-8 font-mono"
             />
           </div>

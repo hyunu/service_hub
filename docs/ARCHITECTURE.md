@@ -60,7 +60,7 @@ n100-service-hub/  (배포: docker compose, 개발: 로컬 프로세스)
 
 ### 포트
 - `GET /ports` → PortRegistry 항목 전체(예약/실제/충돌/프록시 상태 포함)
-- `GET /ports/available?count=5&range=8000-9000&protocol=tcp` → 후보 목록
+- `GET /ports/available?count=5&range=50000-59999&protocol=tcp` → 후보 목록
 - `POST /ports/reservations` `{service_id, component, host_port, protocol, bind_addr, container_port, exposure}` → 충돌 시 409
 - `DELETE /ports/reservations/{id}`
 

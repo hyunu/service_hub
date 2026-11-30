@@ -13,8 +13,9 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..db import get_db
-from ..models import Container, Endpoint, PortReservation, Service, ServiceComponent
+from ..models import Container, Deployment, Endpoint, PortReservation, Service, ServiceComponent
 from ..security import HubError, get_read_actor, require_auth
+from ..services.deployments import ACTIVE_STATUSES
 from ..services.events import record_audit
 
 router = APIRouter(prefix="/services", tags=["services"],
@@ -214,6 +215,14 @@ def delete_service(service_id: str, confirm: str = Query(...),
         raise HubError(status_code=422,
                             detail="confirm 파라미터에 서비스 ID를 정확히 입력하세요",
                             code="confirm_mismatch")
+    active = db.execute(select(Deployment).where(
+        Deployment.service_id == service_id,
+        Deployment.status.in_(ACTIVE_STATUSES),
+    )).scalars().first()
+    if active is not None:
+        raise HubError(status_code=409,
+                            detail=f"배포가 진행 중입니다: {active.id}. 완료 후 삭제하세요",
+                            code="deployment_in_progress")
     db.execute(PortReservation.__table__.delete().where(
         PortReservation.service_id == service_id))
     db.execute(Container.__table__.delete().where(

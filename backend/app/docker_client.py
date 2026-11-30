@@ -2,13 +2,18 @@
 
 원칙:
   * 호출부에 예외를 전파하지 않는다. 연결 실패/오류는 구조화된 값으로 반환한다.
-  * 이 모듈에는 실행/삭제/재시작 함수가 존재하지 않는다 (Phase 1 읽기 전용).
-    컨테이너 변경 경로는 Phase 3의 배포 실행기에서만 추가된다.
+  * Phase 1은 읽기 전용이었다. Phase 3에서 추가된 변경 경로는 ``ComposeRunner``
+    하나뿐이며, 고정된 인자로 ``docker compose config/up``만 실행한다.
+  * 임의 셸 명령을 받는 함수는 존재하지 않는다. 셸을 사용하지 않는다.
 """
 from __future__ import annotations
 
+import os
+import re
+import subprocess
 from dataclasses import dataclass, field
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 HUB_SELF_LABEL = "com.hub.managed"
@@ -196,6 +201,76 @@ class DockerGateway:
             is_hub_self=bool(labels.get(HUB_SELF_LABEL)) or labels.get(
                 "com.docker.compose.project") == HUB_SELF_PROJECT,
         )
+
+
+# ------------------------------------------------------- compose (Phase 3)
+
+@dataclass
+class ComposeResult:
+    ok: bool
+    returncode: int = 0
+    stdout: str = ""
+    stderr: str = ""
+
+
+_PROJECT_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,62}$")
+
+
+class ComposeRunner:
+    """제한된 docker compose 실행기.
+
+    - ``docker compose config``와 ``docker compose up -d --remove-orphans``만 허용한다.
+    - 명령은 인자 배열로만 실행하며 ``shell=True``를 사용하지 않는다.
+    - 서비스 디렉터리/Compose 파일/프로젝트 이름은 호출 전에 검증되지만,
+      여기서도 경로 탈출과 이름 주입을 한 번 더 막는다.
+    - ``down -v``, prune, 임의 명령은 이 클래스에 존재하지 않는다.
+    """
+
+    def __init__(self, docker_binary: str = "docker", timeout: int = 600) -> None:
+        self._docker = docker_binary
+        self._timeout = max(1, int(timeout))
+
+    def validate(self, project_dir: str, compose_file: str,
+                 project_name: str) -> ComposeResult:
+        return self._run(["config", "--quiet"], project_dir, compose_file, project_name)
+
+    def up(self, project_dir: str, compose_file: str, project_name: str) -> ComposeResult:
+        return self._run(["up", "-d", "--remove-orphans"], project_dir, compose_file,
+                         project_name)
+
+    def _run(self, action: list[str], project_dir: str, compose_file: str,
+             project_name: str) -> ComposeResult:
+        if not _PROJECT_RE.match(project_name):
+            return ComposeResult(False, 0, "", "invalid compose project name")
+        rel = Path(compose_file)
+        if not compose_file or rel.is_absolute() or ".." in rel.parts \
+                or compose_file.startswith("-"):
+            return ComposeResult(False, 0, "", "invalid compose file path")
+        cwd = Path(project_dir)
+        if not cwd.is_dir():
+            return ComposeResult(False, 0, "", "project directory not found")
+        target = (cwd / rel).resolve()
+        try:
+            if not target.is_relative_to(cwd.resolve()):
+                return ComposeResult(False, 0, "", "compose file escapes project directory")
+        except ValueError:
+            return ComposeResult(False, 0, "", "invalid compose path")
+
+        args = [self._docker, "compose", "-p", project_name, "-f", compose_file, *action]
+        try:
+            proc = subprocess.run(
+                args, cwd=str(cwd), capture_output=True, text=True,
+                timeout=self._timeout, check=False, shell=False,
+                env=os.environ.copy(),
+            )
+        except FileNotFoundError:
+            return ComposeResult(False, 127, "", "docker executable not found")
+        except subprocess.TimeoutExpired:
+            return ComposeResult(False, 124, "", "docker compose timed out")
+        except OSError as exc:
+            return ComposeResult(False, 126, "", f"docker compose failed to start: {exc}")
+        return ComposeResult(proc.returncode == 0, proc.returncode,
+                             proc.stdout or "", proc.stderr or "")
 
 
 def _blk(blkio_stats: dict | None, write: bool = False) -> int | None:

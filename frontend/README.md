@@ -63,7 +63,7 @@ src/
    `{"errors": {"field": ["msg"]}}`를 지원하면 폼에 그대로 매핑된다. 포트 충돌은 `409`,
    클라이언트는 409를 "포트 충돌"로 특별 표시한다.
 3. **`GET /ports/available`** 응답은 배열을 `ports` 키로 반환한다고 가정
-   (`available`/`candidates` 키도 방어적으로 허용). 요청 파라미터: `count`, `range`(예 `8000-9000`), `protocol`.
+   (`available`/`candidates` 키도 방어적으로 허용). 요청 파라미터: `count`, `range`(예 `50000-59999`), `protocol`.
 4. **`POST /orphans/{cid}/attach`** 본문 키: `{service_id, component_name}`.
    `POST /orphans/{cid}/review` 본문 키: `{review_state}` (`pending|reviewing|accepted|ignored`).
 5. **포트 상태 문자열**은 프론트가 한국어 배지로 매핑한다:

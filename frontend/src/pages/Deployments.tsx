@@ -38,7 +38,7 @@ export default function Deployments() {
     <div>
       <PageHeader
         title="Deployments"
-        description="배포 계획/실행 이력 · Phase 1에서는 조회만 가능합니다."
+        description="배포 계획/실행 이력 · 실행은 서비스 상세의 Deployment 탭에서 승인 후 진행합니다."
         actions={
           <Button variant="outline" size="sm" onClick={() => void load()}>
             <RefreshCw className="h-3.5 w-3.5" />
@@ -50,10 +50,10 @@ export default function Deployments() {
       <div className="mb-4 flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
         <Rocket className="mt-0.5 h-4 w-4 shrink-0" />
         <div>
-          <strong className="font-semibold">배포 비활성화됨</strong>
+          <strong className="font-semibold">배포 실행 조건</strong>
           <p className="mt-0.5">
-            현재 빌드는 읽기 전용 단계이며 <span className="font-mono">HUB_ENABLE_DEPLOY=false</span> 로
-            잠겨 있습니다. 새 배포 실행 API는 제공되지 않습니다.
+            서버에서 <span className="font-mono">HUB_ENABLE_DEPLOY=true</span> 인 경우에만 실행됩니다.
+            계획 검증을 통과하고 사용자가 승인한 배포만 서비스 상세에서 시작할 수 있습니다.
           </p>
         </div>
       </div>
