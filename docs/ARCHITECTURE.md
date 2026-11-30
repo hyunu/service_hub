@@ -20,7 +20,7 @@ n100-service-hub/  (배포: docker compose, 개발: 로컬 프로세스)
 ├── schemas/       service.schema.v1.json (Pydantic에서 내보냄)
 ├── templates/     신규 서비스 디렉터리 템플릿 (service.yaml 포함)
 ├── scripts/       install.sh, motd.sh (읽기 전용 캐시 사용), backup.sh
-├── compose.yaml   hub 자체 배포 (backend + traefik 선택)
+├── compose.yaml   hub 자체 배포 (backend + frontend; Traefik은 선택)
 └── tests/         pytest (백엔드/CLI), Vitest (프론트)
 ```
 

@@ -88,12 +88,38 @@ grep -q '^HUB_SERVICES_DIR=' "$PREFIX/.env" || echo "HUB_SERVICES_DIR=/srv/servi
 
 # 5. CLI 설치 --------------------------------------------------------------
 if [ "$WITH_CLI" = "1" ]; then
-  if command -v uv >/dev/null 2>&1; then
-    (cd "$REPO_DIR/cli" && uv tool install --editable . >/dev/null)
-    info "hub CLI 설치 완료 (uv tool): $(command -v hub || echo '~/.local/bin/hub')"
+  # sudo로 실행하면 PATH/HOME이 root 기준이 되어 사용자 로컬 uv를 놓친다.
+  TARGET_USER="${SUDO_USER:-$(id -un)}"
+  TARGET_HOME="$(getent passwd "$TARGET_USER" 2>/dev/null | cut -d: -f6 || true)"
+  [ -n "$TARGET_HOME" ] || TARGET_HOME="${HOME:-/root}"
+  UV_BIN="$(command -v uv 2>/dev/null || true)"
+  if [ -z "$UV_BIN" ] && [ -x "$TARGET_HOME/.local/bin/uv" ]; then
+    UV_BIN="$TARGET_HOME/.local/bin/uv"
+  fi
+  if [ -z "$UV_BIN" ] && [ -x "/root/.local/bin/uv" ]; then
+    UV_BIN="/root/.local/bin/uv"
+  fi
+  run_as_target() {
+    if [ "$(id -u)" = "0" ] && [ "$TARGET_USER" != "root" ]; then
+      sudo -u "$TARGET_USER" env HOME="$TARGET_HOME" \
+        PATH="$TARGET_HOME/.local/bin:/usr/local/bin:/usr/bin:/bin" "$@"
+    else
+      "$@"
+    fi
+  }
+  if [ -n "$UV_BIN" ]; then
+    if run_as_target "$UV_BIN" tool install --editable "$REPO_DIR/cli" >/dev/null 2>&1; then
+      info "hub CLI 설치 완료 (uv tool): $TARGET_HOME/.local/bin/hub"
+    else
+      warn "hub CLI 자동 설치 실패. 수동 설치: cd $REPO_DIR/cli && uv tool install --editable ."
+    fi
   else
-    pip3 install --user "$REPO_DIR/cli" >/dev/null 2>&1 || \
+    PIP_BIN="$(command -v pip3 2>/dev/null || command -v pip 2>/dev/null || true)"
+    if [ -n "$PIP_BIN" ] && run_as_target "$PIP_BIN" install --user "$REPO_DIR/cli" >/dev/null 2>&1; then
+      info "hub CLI 설치 완료 (pip --user): $TARGET_HOME/.local/bin/hub"
+    else
       warn "hub CLI 자동 설치 실패. 수동 설치: pip install $REPO_DIR/cli"
+    fi
   fi
 fi
 

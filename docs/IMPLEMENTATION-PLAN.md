@@ -1,4 +1,4 @@
-# IMPLEMENTATION PLAN (Phase 0)
+# IMPLEMENTATION PLAN
 
 ## 우선순위 원칙
 - Phase 1은 **읽기 전용**으로 시작했고, Phase 2/3에서 등록·검증·배포가 추가됐다.

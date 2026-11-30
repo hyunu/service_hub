@@ -110,8 +110,9 @@ OpenCode 원격 MCP(권장, N100 상주):
 - 저장소의 AI 스킬: `.opencode/skills/service-hub/SKILL.md` (서비스 조회 → 소스 → 계획 → 배포 → 롤백).
 - 원격(HTTP)만 쓰는 PC에서 소스를 올릴 때는 `./scripts/hub-source-upload.sh <service-id> <project-dir>`.
 
-제공 도구: 상태/서비스/컨테이너/포트 조회, `service.yaml` 등록, 미관리 컨테이너 연결,
-배포 계획/실행/상태. 배포는 기존 잠금(`HUB_ENABLE_DEPLOY`)을 그대로 따른다.
+제공 도구: 상태/서비스/컨테이너/포트 조회, `service.yaml` 검증/등록/갱신,
+미관리 컨테이너 연결, 소스 업로드, 배포 계획/실행/상태/롤백, 서비스 접속 정보,
+서비스 중지/재시작. 배포는 기존 잠금(`HUB_ENABLE_DEPLOY`)과 `confirmed=true`를 그대로 따른다.
 자세한 내용: [mcp-server/README.md](mcp-server/README.md), [AI-OPERATIONS.md §8](AI-OPERATIONS.md).
 
 ## 서버 설치 (N100, Linux)

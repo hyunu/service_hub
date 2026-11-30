@@ -70,7 +70,8 @@ def api(path: str, method: str = "GET", payload: dict[str, Any] | None = None,
     if resp.status_code == 401:
         raise CliError(
             f"{_detail(resp)}\n"
-            f"  인증이 필요합니다. HUB_API_KEY를 설정하거나 루프백 바인드에서 실행하세요.",
+            f"  인증이 필요합니다. HUB_API_KEY를 설정하세요. "
+            f"백엔드가 127.0.0.1에 바인드된 경우에만 인증 없이 접근할 수 있습니다.",
             EXIT_REJECTED,
         )
     if resp.status_code >= 400:
