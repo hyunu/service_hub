@@ -1,6 +1,6 @@
 # IMPLEMENTATION STATUS
 
-최종 갱신: 2026-11-23 (AI 일회용 등록 토큰·온보딩 자동화)
+최종 갱신: 2026-12-01 (main 통합·MCP/스킬·N100 §19.6 재검증)
 
 ## 완료
 - **AI 일회용 등록 토큰 (2026-11-23)**:
@@ -343,6 +343,24 @@
   - UI: Containers 다중 선택 툴바, ServiceDetail 수동/자동 배지·해제·프로젝트 일괄 연결.
   - HTTPS: Tailscale Serve로 `https://n100-pve-dev.tail7d413d.ts.net` 노출
     (Let's Encrypt 인증서). 기존 평문 `http://100.85.245.79:8421` 유지.
+
+## 최종 통합 검증 (2026-12-01)
+
+- **브랜치**: `main` 단일 관리·배포 브랜치. `phase2-3-deploy`는 아카이브.
+- **N100**: `origin/main` 추적, `hub-backend` healthy, `hub-mcp.service` active.
+- **AI 연동**: `.opencode/skills/service-hub/SKILL.md` + 원격 MCP(`n100-service-hub`, 28 tools).
+- **§19.6 보호 테스트**: N100 실제 Docker에서 **1 passed** (68.16s),
+  테스트 컨테이너/네트워크 잔여 0. 기존 서비스 무변경.
+- **테스트 보강**: 보호 테스트 컨테이너 수명 `sleep 60` → `sleep 900`.
+  느린 Docker 인벤토리에서 컨테이너가 먼저 자연 종료되어 실패하던 flakiness 수정.
+
+| 게이트 | 결과 |
+|---|---|
+| 백엔드 (로컬) | **242 passed, 1 skipped** |
+| §19.6 (N100 실제 Docker) | **1 passed** (68.16s, 잔여 0) |
+| CLI | **39 passed** |
+| MCP | **38 passed** |
+| 프론트엔드 | **74 passed**, build 성공 |
 
 ## 테스트 결과 (2026-10-21, 로컬 macOS 개발 머신)
 
