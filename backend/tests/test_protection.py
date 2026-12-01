@@ -48,8 +48,10 @@ def test_existing_environment_never_modified_by_inventory(client, app_factory, s
     net = dclient.networks.create(test_net_name, driver="bridge",
                                   labels={"hubtest": "true"})
     try:
+        # 인벤토리/모니터링이 60초를 넘을 수 있으므로, 테스트 도중 자연 종료되지
+        # 않도록 충분히 긴 수명을 준다. finally에서 force remove 한다.
         container = dclient.containers.run(
-            "alpine:latest", ["sleep", "60"], name=TEST_NAME,
+            "alpine:latest", ["sleep", "900"], name=TEST_NAME,
             network=test_net_name, detach=True,
             labels={"hubtest": "true", "com.docker.compose.project": "rogue-project"})
         before = _full_snapshot(dclient)   # 테스트 컨테이너 생성 후 기준 스냅샷
