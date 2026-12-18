@@ -1,8 +1,15 @@
 # IMPLEMENTATION STATUS
 
-최종 갱신: 2026-12-01 (main 통합·MCP/스킬·N100 §19.6 재검증)
+최종 갱신: 2026-12-18 (외부 대시보드 API 추가)
 
 ## 완료
+- **외부 대시보드 API (2026-12-18)**:
+  - `GET /api/v1/dashboard/summary`: 실시간 호스트 CPU/메모리/디스크/네트워크 + 허브/모니터/
+    서비스/컨테이너 요약을 단일 응답으로 제공. 수집 실패 시 지표는 `null` + `collect_error`.
+  - `GET /api/v1/dashboard/history?limit=&minutes=`: 모니터가 기록한 호스트 자원 샘플 추이.
+  - 인증은 기존 API 키(읽기 scope 포함). 브라우저 교차 출처 호출은 `HUB_CORS_ORIGINS`로 허용.
+  - 문서: `docs/EXTERNAL-DASHBOARD-API.md` (기존 `/resources/*`, `/system/*` 상세 API 안내 포함).
+  - 테스트: `backend/tests/test_dashboard.py` 4건.
 - **AI 일회용 등록 토큰 (2026-11-23)**:
   - 대시보드(Settings → API 키)에서 1회용 토큰 발급 → 대상 PC의 AI가
     `POST /api/v1/auth/enroll`로 교환해 API 키 획득. 키 복사 불필요.

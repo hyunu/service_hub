@@ -16,6 +16,7 @@ from .monitor import Monitor
 from .routers import apikeys as apikeys_router
 from .routers import auth as auth_router
 from .routers import containers as containers_router
+from .routers import dashboard as dashboard_router
 from .routers import docker_actions as docker_actions_router
 from .routers import enrollment as enrollment_router
 from .routers import events as events_router
@@ -94,6 +95,7 @@ def create_app(settings: Settings | None = None,
     app.include_router(docker_actions_router.router, prefix=f"{p}")
     app.include_router(ports_router.router, prefix=f"{p}")
     app.include_router(resources_router.router, prefix=f"{p}")
+    app.include_router(dashboard_router.router, prefix=f"{p}")
     app.include_router(events_router.router, prefix=f"{p}")
     app.include_router(events_router.deploy_router, prefix=f"{p}")
 

@@ -346,6 +346,14 @@ CPU 사용률, 메모리 사용량/제한, 네트워크 송수신, 블록 I/O, �
 메모리 압박, 스왑 증가, OOM 이벤트, 디스크 증가 추세를 별도 고려.
 배포 전 자원 상태 확인 및 경고. 예상 사용량은 추정치로 구분 표시.
 
+### 10.5 외부 대시보드 API
+외부에서 대시보드를 만들 수 있도록 읽기 전용 요약/추이 API를 제공한다.
+- `GET /api/v1/dashboard/summary`: 실시간 CPU/메모리/디스크/네트워크 + 호스트/허브/서비스/컨테이너 상태를 한 번에 반환.
+- `GET /api/v1/dashboard/history`: 모니터가 기록한 호스트 자원 샘플 추이(그래프용).
+- API 키(`read` scope 포함)로 인증하고, tailnet 전용으로 제공한다. 미지원/수집 실패 지표는 `null`(N/A)이다.
+- 브라우저에서 다른 Origin으로 직접 호출할 경우 허용 Origin(`HUB_CORS_ORIGINS`)을 명시한다.
+- 상세: `docs/EXTERNAL-DASHBOARD-API.md`
+
 ## 11. 웹 UI 요구사항
 
 전문적인 서버 운영 도구 품질. 과도한 그라데이션/애니메이션/카드 남발/장식 그래픽 지양. 일관된 간격, 타이포그래피, 명확한 정보 위계, 상태 중심 시각화. Lucide 아이콘. 데스크톱 우선, 태블릿/모바일 기본 조회 가능.
@@ -539,6 +547,8 @@ DELETE /api/v1/ports/reservations/{reservation_id}
 GET    /api/v1/orphans
 GET    /api/v1/resources/host
 GET    /api/v1/resources/services
+GET    /api/v1/dashboard/summary
+GET    /api/v1/dashboard/history
 POST   /api/v1/deployments/plan
 POST   /api/v1/deployments
 GET    /api/v1/deployments/{deployment_id}
