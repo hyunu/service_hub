@@ -62,3 +62,12 @@ def test_dashboard_history_samples(client):
     # 잘못된 쿼리 파라미터는 422
     assert client.get("/api/v1/dashboard/history?limit=0").status_code == 422
     assert client.get("/api/v1/dashboard/history?minutes=0").status_code == 422
+
+
+def test_dashboard_history_fields_filter(client):
+    client.app.state.monitor.run_once()
+    d = client.get("/api/v1/dashboard/history?limit=2&fields=ts,cpu_percent,mem_percent").json()
+    assert d["fields"] == ["cpu_percent", "mem_percent", "ts"]
+    assert set(d["samples"][-1]) == {"ts", "cpu_percent", "mem_percent"}
+    assert client.get("/api/v1/dashboard/history?fields=nope").status_code == 422
+    assert client.get("/api/v1/dashboard/history?limit=10000").status_code == 200

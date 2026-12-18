@@ -10,6 +10,8 @@
   - 인증은 기존 API 키(읽기 scope 포함). 브라우저 교차 출처 호출은 `HUB_CORS_ORIGINS`로 허용.
   - 문서: `docs/EXTERNAL-DASHBOARD-API.md` (기존 `/resources/*`, `/system/*` 상세 API 안내 포함).
   - 테스트: `backend/tests/test_dashboard.py` 4건.
+  - **후속**: `history` `limit` 상한 2880→10000, `fields` 선택(예: `ts,cpu_percent,mem_percent`) 추가.
+    MCP 도구 `hub_dashboard_summary`/`hub_dashboard_history` 추가(총 30개).
 - **AI 일회용 등록 토큰 (2026-11-23)**:
   - 대시보드(Settings → API 키)에서 1회용 토큰 발급 → 대상 PC의 AI가
     `POST /api/v1/auth/enroll`로 교환해 API 키 획득. 키 복사 불필요.

@@ -18,6 +18,7 @@ def test_tools_are_exposed():
         "hub_containers_list", "hub_orphans_list", "hub_orphans_attach",
         "hub_ports_list", "hub_service_logs", "hub_deploy_plan", "hub_deploy_apply",
         "hub_deploy_status", "hub_service_stop", "hub_service_restart",
+        "hub_dashboard_summary", "hub_dashboard_history",
     }
     assert required <= names
     # 모든 도구는 설명을 가져야 한다 (AI가 선택 근거로 사용)
@@ -27,6 +28,7 @@ def test_tools_are_exposed():
 class FakeClient:
     def __init__(self) -> None:
         self.created: list[dict] = []
+        self.gets: list[dict] = []
 
     def validate_spec(self, spec):
         return {"valid": True, "spec": spec, "errors": []}
@@ -36,6 +38,7 @@ class FakeClient:
         return {"id": payload["id"], "name": payload["name"], "status": "registered"}
 
     def get(self, path, params=None):
+        self.gets.append({"path": path, "params": params})
         return {"items": [], "path": path}
 
     def post(self, path, payload, timeout=None):
@@ -107,6 +110,25 @@ def test_capabilities_calls_endpoint(fake):
     out = srv.hub_capabilities()
     assert out["ok"] is True
     assert out["data"]["path"] == "/system/capabilities"
+
+
+def test_dashboard_summary_calls_endpoint(fake):
+    out = srv.hub_dashboard_summary()
+    assert out["ok"] is True
+    assert fake.gets[-1] == {"path": "/dashboard/summary", "params": None}
+
+
+def test_dashboard_history_params(fake):
+    out = srv.hub_dashboard_history(
+        minutes=1440, limit=10000,
+        fields=["ts", "cpu_percent", "mem_percent"],
+    )
+    assert out["ok"] is True
+    assert fake.gets[-1] == {
+        "path": "/dashboard/history",
+        "params": {"limit": 10000, "minutes": 1440,
+                   "fields": "ts,cpu_percent,mem_percent"},
+    }
 
 
 def test_ports_available_calls_endpoint(fake):

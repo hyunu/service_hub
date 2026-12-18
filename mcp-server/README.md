@@ -94,6 +94,8 @@ sudo ./mcp-server/deploy/install-remote.sh
 |---|---|
 | `hub_status` | 허브/도커/모니터 상태 요약 |
 | `hub_capabilities` | 배포 게이트·scope·포트 대역·업로드 가능 여부 |
+| `hub_dashboard_summary` | 호스트 CPU/메모리/디스크/네트워크 + 허브/서비스 요약 |
+| `hub_dashboard_history` | 호스트 자원 시계열(기본 24시간, `minutes`/`limit`/`fields`) |
 | `hub_services_list` | 서비스 목록 (검색/상태/카테고리) |
 | `hub_service_get` | 서비스 상세(컴포넌트·엔드포인트·컨테이너) |
 | `hub_service_access` | 접속 URL·인증 방식·자격 증명 참조·health 경로 (비밀값 미반환) |

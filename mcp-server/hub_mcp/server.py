@@ -118,6 +118,34 @@ def hub_capabilities() -> dict:
 
 
 @server.tool()
+def hub_dashboard_summary() -> dict:
+    """N100 호스트 CPU/메모리/디스크/네트워크와 허브/서비스/컨테이너 상태 스냅샷을 반환한다.
+
+    외부 대시보드용 통합 요약. 지표가 없으면 null(N/A)이다.
+    """
+    return _run(lambda: _client().get("/dashboard/summary"))
+
+
+@server.tool()
+def hub_dashboard_history(minutes: int | None = 1440, limit: int = 10000,
+                          fields: list[str] | None = None) -> dict:
+    """호스트 자원 시계열(오래된→최신)을 반환한다. 24시간 차트용.
+
+    Args:
+        minutes: 최근 N분 (기본 1440 = 24시간). None이면 기간 제한 없음.
+        limit: 최대 샘플 수 (기본 10000; 24시간 @15초=5760)
+        fields: 필요한 필드만 선택 예: ["ts","cpu_percent","mem_percent"].
+                생략 시 전체. ts 는 항상 포함.
+    """
+    params: dict[str, Any] = {"limit": limit}
+    if minutes is not None:
+        params["minutes"] = minutes
+    if fields:
+        params["fields"] = ",".join(fields)
+    return _run(lambda: _client().get("/dashboard/history", params=params))
+
+
+@server.tool()
 def hub_services_list(search: str | None = None, status: str | None = None,
                       category: str | None = None) -> dict:
     """등록된 서비스 목록을 반환한다.

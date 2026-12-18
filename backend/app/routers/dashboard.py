@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..db import get_db
 from ..models import Container, Event, ResourceSample, Service, Setting
-from ..security import require_auth
+from ..security import HubError, require_auth
 from ..services.resource import CpuSustainTracker, collect_host, evaluate_thresholds
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"],
@@ -175,15 +175,33 @@ def dashboard_summary(request: Request, db: Session = Depends(get_db)):
 
 
 @router.get("/history")
-def dashboard_history(limit: int = Query(default=120, ge=1, le=2880),
+def dashboard_history(limit: int = Query(default=120, ge=1, le=10000),
                       minutes: int | None = Query(default=None, ge=1, le=10080),
+                      fields: str | None = Query(default=None, max_length=500),
                       db: Session = Depends(get_db)):
     """호스트 자원 샘플 추이 (오래된 → 최신 순).
 
     ``net_rx_bytes``/``net_tx_bytes`` 는 누적 카운터다. 사용률(bps)은 연속 샘플의
     차이를 시간으로 나눠 계산한다. 값이 없는 지표는 null(N/A)이다.
+    ``fields`` 로 필요한 필드만 콤마 구분으로 받을 수 있다 (``ts`` 는 항상 포함).
     """
     settings = get_settings()
+    selected: set[str] | None = None
+    if fields:
+        requested = [f.strip() for f in fields.split(",") if f.strip()]
+        allowed = {
+            "ts", "cpu_percent", "mem_used_mb", "mem_total_mb", "mem_percent",
+            "swap_used_mb", "disk_used_gb", "disk_total_gb", "disk_percent",
+            "load_avg", "net_rx_bytes", "net_tx_bytes",
+        }
+        unknown = [f for f in requested if f not in allowed]
+        if not requested or unknown:
+            raise HubError(status_code=422,
+                           detail=f"알 수 없는 필드입니다: {unknown} "
+                                  f"(가능: {sorted(allowed)})",
+                           code="invalid_fields")
+        selected = set(requested) | {"ts"}
+
     stmt = select(ResourceSample).where(ResourceSample.scope == "host")
     if minutes is not None:
         since = (datetime.now(timezone.utc) - timedelta(minutes=minutes)).isoformat()
@@ -213,11 +231,15 @@ def dashboard_history(limit: int = Query(default=120, ge=1, le=2880),
             "net_tx_bytes": row.net_tx_bytes,
         })
 
+    if selected is not None:
+        samples = [{k: v for k, v in s.items() if k in selected} for s in samples]
+
     return {
         "generated_at": _now_iso(),
         "interval_seconds": settings.monitor_interval,
         "limit": limit,
         "minutes": minutes,
+        "fields": sorted(selected) if selected is not None else None,
         "count": len(samples),
         "samples": samples,
         "note": "샘플은 오래된 순이며, net_*_bytes 는 누적 카운터다. 미지원 지표는 null(N/A).",

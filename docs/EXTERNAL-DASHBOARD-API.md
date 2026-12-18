@@ -72,13 +72,19 @@ curl -sS "http://100.85.245.79:8420/api/v1/dashboard/summary" \
 
 | 쿼리 | 기본 | 범위 | 설명 |
 |---|---|---|---|
-| `limit` | 120 | 1~2880 | 최근 N개 샘플 |
-| `minutes` | 없음 | 1~10080 | 최근 N분 이내만 필터 |
+| `limit` | 120 | 1~10000 | 최근 N개 샘플 (24시간 @15초=5760 → 10000이면 충분) |
+| `minutes` | 없음 | 1~10080 | 최근 N분 이내만 필터 (1440 = 24시간) |
+| `fields` | 전체 | 콤마 구분 | 반환 필드 선택 예: `ts,cpu_percent,mem_percent` (`ts` 항상 포함) |
 
 ```bash
-curl -sS "http://100.85.245.79:8420/api/v1/dashboard/history?limit=120&minutes=60" \
+# 24시간 CPU/메모리 시계열만
+curl -sS "http://100.85.245.79:8420/api/v1/dashboard/history?minutes=1440&limit=10000&fields=ts,cpu_percent,mem_percent" \
   -H "X-API-Key: hub_..."
 ```
+
+MCP 도구로도 제공된다:
+- `hub_dashboard_summary()`
+- `hub_dashboard_history(minutes=1440, limit=10000, fields=["ts","cpu_percent","mem_percent"])`
 
 응답: `generated_at`, `interval_seconds`, `limit`, `minutes`, `count`, `samples[]`.
 샘플은 **오래된 → 최신** 순이며 각 항목은:

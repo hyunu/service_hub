@@ -68,12 +68,14 @@ sudo journalctl -u hub-mcp -n 50 --no-pager
 - 안전장치: 세션 전용 발급, 1회용, 짧은 TTL, IP별 실패 제한(429), 감사 로그
   (`enrollment.create`/`enrollment.exchange`/`enrollment.revoke`)
 
-## 2. 도구 (28개)
+## 2. 도구 (30개)
 
 ### 조회
 | 도구 | 설명 |
 |---|---|
 | `hub_status` | 허브/도커/모니터 상태 요약 |
+| `hub_dashboard_summary` | N100 호스트 CPU/메모리/디스크/네트워크 + 허브/서비스 요약 |
+| `hub_dashboard_history` | 호스트 자원 시계열(기본 24시간, `fields` 선택) |
 | `hub_capabilities` | **배포 게이트·API 키 scope·포트 대역·업로드 가능 여부** |
 | `hub_services_list` | 서비스 목록(검색/상태 필터) |
 | `hub_service_get` | 서비스 상세 |
